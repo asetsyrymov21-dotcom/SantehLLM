@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Sequence
 
 from sqlalchemy.orm import Session
@@ -17,28 +18,73 @@ class SalesService:
         self.inventory_repo = InventoryRepository(session)
 
     def create(self, payload: SaleCreate) -> SaleRead:
-        total = sum((item.line_total for item in payload.items), 0)
-        sale = self.repo.create(payload, total_amount=total)
+        """Create a draft sale with prices taken from the database."""
+        items: list[dict] = []
+        total = Decimal("0")
+        for item in payload.items:
+            qty = Decimal(str(item.quantity))
+            if item.product_id is not None:
+                product = self.session.get(models.Product, item.product_id)
+                if product is None:
+                    raise LookupError(f"Товар {item.product_id} не найден")
+                unit_price = Decimal(str(product.price or 0))
+                name = product.name
+                sku = product.sku
+                unit = product.unit or item.unit
+            else:
+                # Free-form line outside the catalog: no stock impact,
+                # the price has to come from the request.
+                if item.unit_price is None:
+                    raise ValueError("Для позиции без товара нужна цена unit_price")
+                unit_price = Decimal(str(item.unit_price))
+                name = item.product_name_snapshot
+                sku = item.sku_snapshot
+                unit = item.unit
+            line_total = (unit_price * qty).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            total += line_total
+            items.append(
+                {
+                    "product_id": item.product_id,
+                    "product_name_snapshot": name,
+                    "sku_snapshot": sku,
+                    "quantity": qty,
+                    "unit": unit,
+                    "unit_price": unit_price,
+                    "line_total": line_total,
+                }
+            )
+
+        sale = self.repo.create(payload, items=items, total_amount=total)
         self.session.commit()
         return SaleRead.model_validate(sale, from_attributes=True)
 
     def confirm(self, sale_id: int) -> SaleRead:
+        """Confirm a draft and write off stock in one transaction.
+
+        Status change and every stock decrement are single atomic UPDATEs,
+        so a double tap or two parallel requests cannot write stock off twice.
+        """
         sale = self.repo.get(sale_id)
         if not sale:
             raise ValueError("Sale not found")
-        if sale.status == models.SaleStatus.CONFIRMED:
-            return SaleRead.model_validate(sale, from_attributes=True)
 
-        # validate stock for all items first
-        for item in sale.items:
-            inv = self.inventory_repo.get_by_product_id(item.product_id) if item.product_id else None
-            if inv is None or inv.stock_doc < item.quantity:
-                raise ValueError(f"Недостаточно остатка для товара {item.sku_snapshot or item.product_name_snapshot}")
+        if not self.repo.transition_status(
+            sale_id, from_status=models.SaleStatus.DRAFT, to_status=models.SaleStatus.CONFIRMED
+        ):
+            self.session.rollback()
+            self.session.refresh(sale)
+            if sale.status == models.SaleStatus.CONFIRMED:
+                return SaleRead.model_validate(sale, from_attributes=True)
+            raise ValueError("Можно подтвердить только черновик продажи")
 
-        # apply decrements and movements
-        for item in sale.items:
-            if item.product_id:
-                self.inventory_repo.decrease_stock_doc(item.product_id, item.quantity)
+        try:
+            for item in sale.items:
+                if not item.product_id:
+                    continue
+                if not self.inventory_repo.try_decrease_stock_doc(item.product_id, item.quantity):
+                    raise ValueError(
+                        f"Недостаточно остатка для товара {item.sku_snapshot or item.product_name_snapshot}"
+                    )
                 self.inventory_repo.add_movement(
                     product_id=item.product_id,
                     movement_type=models.MovementType.OUTBOUND,
@@ -48,46 +94,52 @@ class SalesService:
                     comment=f"Sale {sale.sale_number}",
                     created_by=sale.created_by,
                 )
+        except Exception:
+            self.session.rollback()
+            raise
 
-        self.repo.update_status(sale, models.SaleStatus.CONFIRMED)
         self.session.commit()
+        self.session.refresh(sale)
         return SaleRead.model_validate(sale, from_attributes=True)
 
     def cancel(self, sale_id: int) -> SaleRead:
+        """Cancel a confirmed sale and return its stock, atomically."""
         sale = self.repo.get(sale_id)
         if not sale:
             raise ValueError("Sale not found")
-        if sale.status == models.SaleStatus.CANCELLED:
-            return SaleRead.model_validate(sale, from_attributes=True)
-        if sale.status != models.SaleStatus.CONFIRMED:
+
+        if not self.repo.transition_status(
+            sale_id, from_status=models.SaleStatus.CONFIRMED, to_status=models.SaleStatus.CANCELLED
+        ):
+            self.session.rollback()
+            self.session.refresh(sale)
+            if sale.status == models.SaleStatus.CANCELLED:
+                return SaleRead.model_validate(sale, from_attributes=True)
             raise ValueError("Можно отменить только подтвержденную продажу")
 
-        # ensure inventory exists
-        for item in sale.items:
-            if not item.product_id:
-                continue
-            inv = self.inventory_repo.get_by_product_id(item.product_id)
-            if inv is None:
-                raise ValueError(f"Не найден inventory для товара {item.sku_snapshot or item.product_name_snapshot}")
+        try:
+            for item in sale.items:
+                if not item.product_id:
+                    continue
+                if not self.inventory_repo.increase_stock_doc(item.product_id, item.quantity):
+                    raise ValueError(
+                        f"Не найден inventory для товара {item.sku_snapshot or item.product_name_snapshot}"
+                    )
+                self.inventory_repo.add_movement(
+                    product_id=item.product_id,
+                    movement_type=models.MovementType.INBOUND,
+                    quantity=item.quantity,
+                    unit=item.unit,
+                    source="sale_cancel",
+                    comment=f"Cancel sale {sale.sale_number}",
+                    created_by=sale.created_by,
+                )
+        except Exception:
+            self.session.rollback()
+            raise
 
-        # rollback stock_doc and add inbound movements
-        for item in sale.items:
-            if not item.product_id:
-                continue
-            inv = self.inventory_repo.get_by_product_id(item.product_id)
-            inv.stock_doc += item.quantity
-            self.inventory_repo.add_movement(
-                product_id=item.product_id,
-                movement_type=models.MovementType.INBOUND,
-                quantity=item.quantity,
-                unit=item.unit,
-                source="sale_cancel",
-                comment=f"Cancel sale {sale.sale_number}",
-                created_by=sale.created_by,
-            )
-
-        self.repo.update_status(sale, models.SaleStatus.CANCELLED)
         self.session.commit()
+        self.session.refresh(sale)
         return SaleRead.model_validate(sale, from_attributes=True)
 
     def get(self, sale_id: int) -> SaleRead | None:

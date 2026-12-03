@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import io
+import logging
 
 import httpx
 from aiogram import Router, types, F
@@ -10,7 +11,7 @@ from aiogram.fsm.context import FSMContext
 
 from app.bot.states import StockImportStates
 from app.bot.api_client import APIClient
-from app.bot.config import TELEGRAM_MAX_DOWNLOAD_MB
+from app.bot.config import TELEGRAM_MAX_DOWNLOAD_MB, is_admin_user
 from app.bot.keyboards import IMPORT_STOCK_BUTTON
 from app.bot.stock_report import format_stock_import_report
 from app.bot.handlers.menu_actions import (
@@ -19,6 +20,7 @@ from app.bot.handlers.menu_actions import (
 )
 
 router = Router()
+logger = logging.getLogger(__name__)
 
 MAX_TELEGRAM_DOWNLOAD_BYTES = TELEGRAM_MAX_DOWNLOAD_MB * 1024 * 1024
 SUPPORTED_STOCK_EXTENSIONS = (".xlsx", ".csv", ".txt")
@@ -28,14 +30,30 @@ def _format_report(data: dict) -> str:
     return format_stock_import_report(data)
 
 
+ADMIN_ONLY_TEXT = "Загрузку остатков выполняет администратор."
+
+
+def _sender_is_admin(message: types.Message) -> bool:
+    return is_admin_user(message.from_user.id if message.from_user else None)
+
+
 @router.message(F.text == IMPORT_STOCK_BUTTON)
 async def enter_stock_import_mode(message: types.Message, state: FSMContext):
+    if not _sender_is_admin(message):
+        await message.answer(ADMIN_ONLY_TEXT)
+        return
     await state.set_state(StockImportStates.awaiting_stock_file)
     await message.answer(STOCK_IMPORT_INSTRUCTION, parse_mode="HTML")
 
 
 @router.message(StockImportStates.awaiting_stock_file, F.document)
 async def handle_stock_file(message: types.Message, state: FSMContext):
+    # Re-check here too: FSM state alone is not an authorization check.
+    if not _sender_is_admin(message):
+        await state.clear()
+        await message.answer(ADMIN_ONLY_TEXT)
+        return
+
     doc = message.document
 
     filename = doc.file_name or ""
@@ -102,9 +120,10 @@ async def handle_stock_file(message: types.Message, state: FSMContext):
             parse_mode="HTML",
         )
         return
-    except Exception as e:
+    except Exception:
+        logger.exception("Stock import failed")
         await message.answer(
-            f"❌ Ошибка при импорте:\n<code>{e}</code>", parse_mode="HTML"
+            "❌ Ошибка при импорте. Подробности записаны в лог сервера."
         )
         return
     finally:

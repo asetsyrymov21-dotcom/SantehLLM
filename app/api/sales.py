@@ -14,7 +14,12 @@ def create_sale(
     payload: SaleCreate,
     service: SalesService = Depends(deps.get_sales_service),
 ) -> SaleRead:
-    return service.create(payload)
+    try:
+        return service.create(payload)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.get("/{sale_id}", response_model=SaleRead)

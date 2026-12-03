@@ -10,6 +10,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand, MenuButtonCommands
 
 from app.bot.config import BOT_TOKEN, TELEGRAM_API_BASE_URL
+from app.bot.access import setup_access_control
 from app.bot.handlers import register_handlers
 
 logger = logging.getLogger(__name__)
@@ -42,6 +43,7 @@ async def main() -> None:
     storage = MemoryStorage()
     dp = Dispatcher(storage=storage)
 
+    setup_access_control(dp)
     register_handlers(dp)
 
     # Сбрасываем вебхук (если вдруг был) и накопившиеся апдейты,

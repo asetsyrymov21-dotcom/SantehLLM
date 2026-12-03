@@ -1,3 +1,5 @@
+import html
+
 from aiogram import Router, types, F
 from aiogram.fsm.context import FSMContext
 
@@ -17,16 +19,18 @@ router = Router()
 
 def format_product_card(product: dict, inventory: dict | None) -> str:
     """Форматирование карточки товара"""
-    brand = product.get("brand") or "Gappo"
-    category = product.get("category") or "-"
+    # Product fields come from imported files: escape before HTML parse_mode.
+    esc = html.escape
+    brand = esc(str(product.get("brand") or "Gappo"))
+    category = esc(str(product.get("category") or "-"))
     price = product.get("price")
-    currency = product.get("currency") or "KZT"
-    unit = product.get("unit") or "шт"
+    currency = esc(str(product.get("currency") or "KZT"))
+    unit = esc(str(product.get("unit") or "шт"))
 
     lines = [
-        f"📦 <b>{product['name']}</b>",
+        f"📦 <b>{esc(str(product['name']))}</b>",
         f"",
-        f"🏷️ SKU: <code>{product.get('sku', '-')}</code>",
+        f"🏷️ SKU: <code>{esc(str(product.get('sku') or '-'))}</code>",
         f"🏭 Бренд: {brand}",
         f"📂 Категория: {category}",
     ]

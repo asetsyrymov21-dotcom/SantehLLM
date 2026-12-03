@@ -97,6 +97,9 @@ async def handle_menu_action(message: types.Message, state: FSMContext) -> bool:
         return True
 
     if text == IMPORT_STOCK_BUTTON:
+        if not is_admin:
+            await message.answer("Загрузку остатков выполняет администратор.")
+            return True
         await state.set_state(StockImportStates.awaiting_stock_file)
         await message.answer(STOCK_IMPORT_INSTRUCTION, parse_mode="HTML")
         return True

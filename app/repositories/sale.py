@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from typing import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.db import models
-from app.schemas import SaleCreate, SaleItemCreate
+from app.schemas import SaleCreate
 
 
 class SaleRepository:
@@ -24,37 +24,52 @@ class SaleRepository:
         stmt = select(models.Sale).offset(offset).limit(limit)
         return self.session.scalars(stmt).all()
 
-    def create(self, data: SaleCreate, total_amount: float) -> models.Sale:
+    def create(
+        self,
+        data: SaleCreate,
+        *,
+        items: list[dict],
+        total_amount: float,
+    ) -> models.Sale:
+        """Insert a draft sale. `items` are already priced by the service."""
         sale = models.Sale(
             sale_number=data.sale_number,
             sale_date=data.sale_date,
             source_type=data.source_type,
-            status=data.status,
+            status=models.SaleStatus.DRAFT,
             customer_name=data.customer_name,
             total_amount=total_amount,
             currency=data.currency,
             raw_input_text=data.raw_input_text,
-            created_by=data.created_by,
+            created_by=None,
         )
         self.session.add(sale)
         self.session.flush()
-        self._add_items(sale, data.items)
+        for item in items:
+            self.session.add(models.SaleItem(sale_id=sale.id, **item))
         self.session.flush()
         return sale
 
-    def _add_items(self, sale: models.Sale, items: list[SaleItemCreate]) -> None:
-        for item in items:
-            sale_item = models.SaleItem(
-                sale_id=sale.id,
-                product_id=item.product_id,
-                product_name_snapshot=item.product_name_snapshot,
-                sku_snapshot=item.sku_snapshot,
-                quantity=item.quantity,
-                unit=item.unit,
-                unit_price=item.unit_price,
-                line_total=item.line_total,
-            )
-            self.session.add(sale_item)
+    def transition_status(
+        self,
+        sale_id: int,
+        *,
+        from_status: models.SaleStatus,
+        to_status: models.SaleStatus,
+    ) -> bool:
+        """Atomically move a sale from one status to another.
+
+        Returns False if the sale was not in `from_status` (for example, a
+        concurrent request already confirmed it). The UPDATE takes a row lock,
+        so two parallel confirms cannot both succeed.
+        """
+        result = self.session.execute(
+            update(models.Sale)
+            .where(models.Sale.id == sale_id, models.Sale.status == from_status)
+            .values(status=to_status)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
 
     def update_status(self, sale: models.Sale, status: models.SaleStatus) -> models.Sale:
         sale.status = status
