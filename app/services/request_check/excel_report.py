@@ -9,6 +9,7 @@ from openpyxl.utils import get_column_letter
 
 from app.services.request_check.schemas import CheckedLine
 from app.services.request_check.formatter import calc_summary
+from app.utils.excel_safe import set_text
 
 _HEADERS = ["Input SKU", "SKU", "Название", "Бренд", "Запрошено", "Остаток", "Статус"]
 
@@ -56,7 +57,7 @@ def _write_main_sheet(ws, rows: list[CheckedLine]) -> None:
         ]
         fill = _STATUS_FILLS.get(row.status)
         for col_idx, value in enumerate(values, start=1):
-            cell = ws.cell(row=row_idx, column=col_idx, value=value)
+            cell = set_text(ws.cell(row=row_idx, column=col_idx), value)
             if fill:
                 cell.fill = fill
 

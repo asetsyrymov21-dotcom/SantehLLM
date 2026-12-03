@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import zipfile
 from typing import Optional
 
 import openpyxl
@@ -11,11 +12,49 @@ _SKU_ALIASES = {"sku", "артикул", "код", "товарный код"}
 _QTY_ALIASES = {"qty", "quantity", "количество", "кол-во", "заказ", "нужно"}
 
 
-def parse_excel_request(file_bytes: bytes) -> list[RequestLine]:
-    wb = openpyxl.load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
-    ws = wb.worksheets[0]
+# A request is a list of SKUs, so these limits are far above real files and
+# stop a small crafted .xlsx from expanding to gigabytes in memory.
+MAX_ROWS = 5000
+MAX_COLS = 50
+MAX_UNCOMPRESSED_XML_BYTES = 50 * 1024 * 1024
 
-    rows = list(ws.iter_rows(values_only=True))
+
+class ExcelRequestTooLarge(ValueError):
+    """The uploaded request file is too large to check."""
+
+
+def _check_uncompressed_size(file_bytes: bytes) -> None:
+    try:
+        with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
+            total = sum(
+                info.file_size
+                for info in zf.infolist()
+                if info.filename.startswith("xl/worksheets/")
+                or info.filename == "xl/sharedStrings.xml"
+            )
+    except zipfile.BadZipFile as exc:
+        raise ValueError("Файл не похож на .xlsx") from exc
+    if total > MAX_UNCOMPRESSED_XML_BYTES:
+        raise ExcelRequestTooLarge("Файл заявки слишком большой")
+
+
+def parse_excel_request(file_bytes: bytes) -> list[RequestLine]:
+    _check_uncompressed_size(file_bytes)
+    wb = openpyxl.load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
+    try:
+        ws = wb.worksheets[0]
+        # Ignore the <dimension> the file declares: openpyxl would pad every
+        # row to that width.
+        ws.reset_dimensions()
+        rows = []
+        for row in ws.iter_rows(max_col=MAX_COLS, values_only=True):
+            if len(rows) >= MAX_ROWS + 1:  # +1 for a header row
+                raise ExcelRequestTooLarge(
+                    f"В заявке больше {MAX_ROWS} строк"
+                )
+            rows.append(row)
+    finally:
+        wb.close()
     if not rows:
         return []
 
@@ -49,7 +88,6 @@ def parse_excel_request(file_bytes: bytes) -> list[RequestLine]:
 
         result.append(RequestLine(raw=str(raw_sku), sku=sku, requested_qty=qty))
 
-    wb.close()
     return result
 
 

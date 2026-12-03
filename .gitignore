@@ -72,3 +72,6 @@ service-account*.json
 *.env.*
 # Template with placeholders only — must stay tracked (Dockerfile copies it)
 !.env.example
+
+# PostgreSQL dumps made by deploy/deploy_on_vps.sh
+backups/

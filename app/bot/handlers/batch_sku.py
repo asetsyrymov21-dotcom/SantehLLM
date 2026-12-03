@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import io
 
 from aiogram import Router, types, F
@@ -55,7 +56,11 @@ async def handle_batch_excel_file(message: types.Message, state: FSMContext):
 
     file_io = io.BytesIO()
     await message.bot.download(doc, destination=file_io)
-    request_lines = parse_excel_request(file_io.getvalue())
+    try:
+        request_lines = await asyncio.to_thread(parse_excel_request, file_io.getvalue())
+    except ValueError as exc:
+        await message.answer(f"❌ Не удалось прочитать файл: {exc}")
+        return
 
     if not request_lines:
         await message.answer(

@@ -14,11 +14,17 @@ from app.bot.stt.stub import StubSTT
 router = Router()
 stt_provider = StubSTT()
 
+# A voice search query is a few seconds long; a few MB is minutes of audio.
+MAX_VOICE_BYTES = 5 * 1024 * 1024
+
 
 @router.message(F.voice)
 async def handle_voice(message: types.Message, bot: Bot, state: FSMContext):
     # Voice is only for search entry. No sale creation from voice.
     voice = message.voice
+    if not voice.file_size or voice.file_size > MAX_VOICE_BYTES:
+        await message.answer("❌ Голосовое сообщение слишком длинное.")
+        return
     file = await bot.get_file(voice.file_id)
     buf = BytesIO()
     await bot.download_file(file.file_path, buf)

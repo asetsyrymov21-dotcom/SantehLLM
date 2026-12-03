@@ -27,11 +27,17 @@ docker compose -f "$COMPOSE_FILE" exec -T db sh -c \
   'createdb -U "${POSTGRES_USER:-postgres}" "${POSTGRES_DB:-santeh}" 2>/dev/null || true'
 
 mkdir -p "$BACKUP_DIR"
+# Dumps hold the whole database: only the deploy user may read them.
+chmod 700 "$BACKUP_DIR"
 BACKUP_FILE="$BACKUP_DIR/santeh-postgres-$(date -u +%Y%m%dT%H%M%SZ).dump"
 echo "Creating PostgreSQL backup: $BACKUP_FILE"
-docker compose -f "$COMPOSE_FILE" exec -T db sh -c \
-  'pg_dump -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-santeh}" --format=custom' \
-  > "$BACKUP_FILE"
+(
+  umask 077
+  docker compose -f "$COMPOSE_FILE" exec -T db sh -c \
+    'pg_dump -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-santeh}" --format=custom' \
+    > "$BACKUP_FILE"
+)
+chmod 600 "$BACKUP_DIR"/santeh-postgres-*.dump
 find "$BACKUP_DIR" -type f -name 'santeh-postgres-*.dump' -mtime +"$BACKUP_KEEP_DAYS" -delete
 
 docker compose -f "$COMPOSE_FILE" build

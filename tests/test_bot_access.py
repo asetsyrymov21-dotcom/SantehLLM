@@ -111,3 +111,25 @@ def test_stranger_callback_is_blocked(access):
 
     handler.assert_not_called()
     answer.assert_called_once()
+
+
+def test_big_voice_from_staff_is_rejected_before_download(access):
+    from aiogram.types import Chat, Message, User, Voice
+    import datetime as dt
+
+    message = Message(
+        message_id=1,
+        date=dt.datetime.now(),
+        chat=Chat(id=STAFF_ID, type="private"),
+        from_user=User(id=STAFF_ID, is_bot=False, first_name="t"),
+        voice=Voice(
+            file_id="v", file_unique_id="vu", duration=5, file_size=500 * 1024 * 1024
+        ),
+    )
+    answer = AsyncMock()
+    object.__setattr__(message, "answer", answer)
+
+    _, handler = _run(access, message)
+
+    handler.assert_not_called()
+    assert "20 МБ" in answer.call_args.args[0]
