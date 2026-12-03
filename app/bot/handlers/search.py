@@ -68,37 +68,40 @@ async def do_search(message: types.Message, state: FSMContext):
         parse_mode="HTML",
     )
 
-    @router.callback_query(F.data == "search:exit")
-    async def exit_search(callback: types.CallbackQuery, state: FSMContext):
-        await state.set_state(UserFlow.main_menu)
-        await callback.message.answer(
-            "Главное меню:",
-            reply_markup=main_menu_keyboard(
-                is_admin=is_admin_user(
-                    callback.from_user.id if callback.from_user else None
-                )
-            ),
-        )
-        await callback.answer()
 
-    @router.callback_query(F.data == "search:stay")
-    async def stay_in_search(callback: types.CallbackQuery, state: FSMContext):
-        await state.set_state(UserFlow.search_input)
-        await callback.message.answer(
-            "🔎 Введите SKU или название товара.\nМожно отправлять несколько запросов подряд.",
-            reply_markup=search_nav_inline_keyboard(),
-        )
-        await callback.answer()
+@router.callback_query(F.data == "search:exit")
+async def exit_search(callback: types.CallbackQuery, state: FSMContext):
+    await state.set_state(UserFlow.main_menu)
+    await callback.message.answer(
+        "Главное меню:",
+        reply_markup=main_menu_keyboard(
+            is_admin=is_admin_user(
+                callback.from_user.id if callback.from_user else None
+            )
+        ),
+    )
+    await callback.answer()
 
-    @router.callback_query(F.data == "menu:main")
-    async def back_to_main_menu(callback: types.CallbackQuery, state: FSMContext):
-        await state.set_state(UserFlow.main_menu)
-        await callback.message.answer(
-            "Главное меню:",
-            reply_markup=main_menu_keyboard(
-                is_admin=is_admin_user(
-                    callback.from_user.id if callback.from_user else None
-                )
-            ),
-        )
-        await callback.answer()
+
+@router.callback_query(F.data == "search:stay")
+async def stay_in_search(callback: types.CallbackQuery, state: FSMContext):
+    await state.set_state(UserFlow.search_input)
+    await callback.message.answer(
+        "🔎 Введите SKU или название товара.\nМожно отправлять несколько запросов подряд.",
+        reply_markup=search_nav_inline_keyboard(),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "menu:main")
+async def back_to_main_menu(callback: types.CallbackQuery, state: FSMContext):
+    await state.set_state(UserFlow.main_menu)
+    await callback.message.answer(
+        "Главное меню:",
+        reply_markup=main_menu_keyboard(
+            is_admin=is_admin_user(
+                callback.from_user.id if callback.from_user else None
+            )
+        ),
+    )
+    await callback.answer()

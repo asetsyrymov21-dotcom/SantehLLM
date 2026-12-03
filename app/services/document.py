@@ -11,6 +11,7 @@ from app.db import models
 from app.repositories.document import DocumentRepository
 from app.repositories.sale import SaleRepository
 from app.schemas import DocumentRead
+from app.utils.excel_safe import set_text
 
 logger = logging.getLogger(__name__)
 TEMPLATE_PATH = Path("app/documents/templates/invoice_template.xlsx")
@@ -43,8 +44,8 @@ class DocumentService:
         for idx, item in enumerate(sale.items, start=1):
             row = start_row + idx - 1
             ws[f"A{row}"] = idx
-            ws[f"B{row}"] = item.product_name_snapshot
-            ws[f"C{row}"] = item.sku_snapshot or ""
+            set_text(ws[f"B{row}"], item.product_name_snapshot)
+            set_text(ws[f"C{row}"], item.sku_snapshot or "")
             ws[f"D{row}"] = float(item.quantity)
             ws[f"E{row}"] = float(item.unit_price)
             ws[f"F{row}"] = float(item.line_total)

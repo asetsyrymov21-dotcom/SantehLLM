@@ -56,10 +56,16 @@ class AccessMiddleware(BaseMiddleware):
                 )
                 return None
 
-            document = event.document
-            if document and document.file_size:
+            media = (
+                event.document
+                or event.voice
+                or event.audio
+                or event.video
+                or event.video_note
+            )
+            if media and media.file_size:
                 limit = config.max_file_bytes_for(user_id)
-                if document.file_size > limit:
+                if media.file_size > limit:
                     await event.answer(
                         f"❌ Файл слишком большой. Максимум — {limit // (1024 * 1024)} МБ."
                     )

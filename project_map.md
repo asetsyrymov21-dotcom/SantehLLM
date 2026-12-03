@@ -244,6 +244,7 @@
 | `app/utils/llm.py` | Вызовы OpenAI (chat completion, extraction) |
 | `app/utils/embeddings.py` | Утилиты эмбеддингов |
 | `app/utils/excel.py` | Чтение/запись Excel (openpyxl/pandas) |
+| `app/utils/excel_safe.py` | Запись недоверенного текста в Excel без превращения в формулы |
 | `app/utils/pdf_parser.py` | Базовый парсер PDF (pdfplumber) |
 | `app/utils/sku_utils.py` | Нормализация и парсинг SKU |
 | `app/utils/stock_parser.py` | Парсинг данных остатков |
@@ -297,6 +298,7 @@
 | `tests/test_sales_service.py` | Продажи: цена с сервера, только черновик, одно списание |
 | `tests/test_sales_concurrency_pg.py` | Гонка подтверждения продаж на PostgreSQL (нужен TEST_POSTGRES_URL) |
 | `tests/test_bot_access.py` | Доступ к боту и лимит файлов |
+| `tests/test_security_scan_fixes.py` | Регрессии по находкам скана безопасности (Excel, формулы, поиск) |
 | `tests/test_sku_first_import.py` | Тест первичного импорта SKU |
 | `tests/test_sku_utils.py` | Тест утилит SKU |
 | `tests/test_stock_import.py` | Тест импорта остатков |
