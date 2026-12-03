@@ -127,8 +127,7 @@
 |------|-----------|
 | `app/services/stock_import/importer.py` | Оркестратор импорта остатков |
 | `app/services/stock_import/excel_parser.py` | Парсинг Excel с остатками |
-| `app/services/stock_import/matcher.py` | Сопоставление SKU (v1) |
-| `app/services/stock_import/matcher_v2.py` | Сопоставление SKU (v2, улучшенный) |
+| `app/services/stock_import/matcher.py` | Сопоставление SKU |
 | `app/services/stock_import/unmatched_analyzer.py` | Анализ несопоставленных SKU |
 | `app/services/stock_import/test_output.py` | Отладочный вывод результатов |
 
@@ -140,7 +139,7 @@
 | `app/services/pdf/router.py` | Маршрутизация по типу страницы |
 | `app/services/pdf/classifier.py` | Классификация страниц PDF |
 | `app/services/pdf/product_cards.py` | Извлечение карточек товаров |
-| `app/services/pdf/product_cards_legacy.py` | Старая логика карточек |
+| `app/services/pdf/product_cards_legacy.py` | Базовый экстрактор карточек (используют `router.py` и `product_cards_type_*`) |
 | `app/services/pdf/product_cards_type_columns.py` | Карточки-колонки |
 | `app/services/pdf/product_cards_type_grid.py` | Карточки-сетка |
 | `app/services/pdf/product_cards_type_single.py` | Одиночные карточки |
@@ -233,14 +232,6 @@
 | `app/rag/retrieval.py` | Retrieval (поиск ближайших) |
 | `app/rag/rerank.py` | Реранкинг результатов |
 | `app/rag/db.py` | БД-операции для RAG |
-| `app/rag/app/rag/embeddings.py` | Эмбеддинги (вложенный модуль) |
-| `app/rag/app/rag/indexer.py` | Индексатор документов |
-| `app/rag/app/rag/retrieval_products.py` | Retrieval для товаров |
-| `app/rag/app/rag/retrieval_documents.py` | Retrieval для документов |
-| `app/rag/app/rag/rerank.py` | Реранкинг (вложенный модуль) |
-| `app/rag/app/rag/schemas.py` | Схемы RAG |
-| `app/rag/app/services/search_service.py` | Сервис поиска |
-| `app/rag/app/api/search.py` | API-эндпоинт поиска (вложенный) |
 | `app/rag/scripts/search_cli.py` | CLI-утилита поиска |
 | `app/rag/migrations/versions/20260329_product_embeddings.py` | Миграция таблицы эмбеддингов |
 
