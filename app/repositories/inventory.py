@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.db import models
@@ -48,6 +48,32 @@ class InventoryRepository:
         self.session.add(inv)
         self.session.flush()
         return inv
+
+    def try_decrease_stock_doc(self, product_id: int, qty: float) -> bool:
+        """Atomically subtract qty if enough stock is left.
+
+        Check and update happen in one SQL statement, so two parallel sales
+        cannot both take the last item. Returns False if stock is too low.
+        """
+        result = self.session.execute(
+            update(models.Inventory)
+            .where(
+                models.Inventory.product_id == product_id,
+                models.Inventory.stock_doc >= qty,
+            )
+            .values(stock_doc=models.Inventory.stock_doc - qty)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    def increase_stock_doc(self, product_id: int, qty: float) -> bool:
+        result = self.session.execute(
+            update(models.Inventory)
+            .where(models.Inventory.product_id == product_id)
+            .values(stock_doc=models.Inventory.stock_doc + qty)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
 
     def decrease_stock_doc(self, product_id: int, qty: float) -> models.Inventory:
         inv = self.get_by_product_id(product_id)

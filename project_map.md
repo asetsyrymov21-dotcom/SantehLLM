@@ -22,7 +22,8 @@
 |------|-----------|
 | `app/core/config.py` | Pydantic Settings — все env-переменные приложения |
 | `app/core/logging.py` | Настройка логирования |
-| `app/bot/config.py` | Конфиг бота (BOT_TOKEN и т.п.) |
+| `app/bot/config.py` | Конфиг бота (BOT_TOKEN, списки ID сотрудников и админов, лимиты файлов) |
+| `app/bot/access.py` | Middleware доступа: только сотрудники, лимит размера файлов |
 | `alembic.ini` | Конфиг Alembic (миграции БД) |
 
 ---
@@ -302,6 +303,9 @@
 |------|-----------|
 | `tests/test_excel_pipeline_regression.py` | Регрессия Excel-пайплайна |
 | `tests/test_excel_stock_import.py` | Тест импорта остатков из Excel |
+| `tests/test_sales_service.py` | Продажи: цена с сервера, только черновик, одно списание |
+| `tests/test_sales_concurrency_pg.py` | Гонка подтверждения продаж на PostgreSQL (нужен TEST_POSTGRES_URL) |
+| `tests/test_bot_access.py` | Доступ к боту и лимит файлов |
 | `tests/test_sku_first_import.py` | Тест первичного импорта SKU |
 | `tests/test_sku_utils.py` | Тест утилит SKU |
 | `tests/test_stock_import.py` | Тест импорта остатков |

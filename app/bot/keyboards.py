@@ -32,8 +32,8 @@ def main_menu_keyboard(is_admin: bool = False):
     kb.button(text=ASK_ASSISTANT_BUTTON)
     kb.button(text=SEARCH_PRODUCT_BUTTON)
     kb.button(text=CHECK_REQUEST_BUTTON)
-    kb.button(text=IMPORT_STOCK_BUTTON)
     if is_admin:
+        kb.button(text=IMPORT_STOCK_BUTTON)
         kb.button(text=ASSISTANT_DRAFTS_BUTTON)
     kb.adjust(1)
     return kb.as_markup(

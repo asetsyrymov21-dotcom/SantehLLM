@@ -18,17 +18,16 @@ async def cmd_start(message: types.Message, state: FSMContext):
     await state.clear()
     await UserData.set_catalog(state, None)
     await state.set_state(UserFlow.main_menu)
+    is_admin = is_admin_user(message.from_user.id if message.from_user else None)
 
     await message.answer(
         "👋 Добро пожаловать в Santeh Catalog!\n\n"
         "💬 <b>Спросить ассистента</b> — спросить про товар или остаток\n"
         "🔎 <b>Поиск товара</b> — найти по SKU или названию\n"
         "📋 <b>Проверить заявку</b> — проверить список SKU или Excel-файл\n"
-        "📥 <b>Загрузить остатки</b> — обновить наличие товаров\n\n"
-        "Выберите действие:",
-        reply_markup=main_menu_keyboard(
-            is_admin=is_admin_user(message.from_user.id if message.from_user else None)
-        ),
+        + ("📥 <b>Загрузить остатки</b> — обновить наличие товаров\n" if is_admin else "")
+        + "\nВыберите действие:",
+        reply_markup=main_menu_keyboard(is_admin=is_admin),
         parse_mode="HTML",
     )
 

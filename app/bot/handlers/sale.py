@@ -107,6 +107,12 @@ async def receive_qty(message: types.Message, state: FSMContext):
 @router.callback_query(F.data.startswith("sale_confirm:"))
 async def confirm_sale_cb(call: types.CallbackQuery, state: FSMContext):
     sale_id = int(call.data.split(":", 1)[1])
+    # Only the draft this user just created in this chat can be confirmed:
+    # callback_data can be forged, the FSM state cannot.
+    data = await state.get_data()
+    if data.get("sale_id") != sale_id:
+        await call.answer("Эта продажа уже обработана или устарела", show_alert=True)
+        return
     api = APIClient()
     try:
         sale = await api.confirm_sale(sale_id)
