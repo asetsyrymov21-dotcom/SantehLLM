@@ -101,3 +101,41 @@ def format_stock_import_report(data: dict) -> str:
         lines.append(", ".join(html.escape(str(sku)) for sku in first_duplicates[:20]))
 
     return "\n".join(lines)
+
+
+def format_price_list_report(data: dict) -> str:
+    """Report for a 1C price-list import (products, prices and stock)."""
+    esc = html.escape
+    lines = [
+        "✅ <b>Прайс 1С загружен</b>",
+        f"Файл: <code>{esc(str(data.get('filename') or ''))}</code>",
+    ]
+    if data.get("price_date"):
+        lines.append(f"Дата прайса: {esc(str(data['price_date']))}")
+    lines += [
+        "",
+        f"Товаров в файле: <b>{data.get('products_in_file', 0)}</b>",
+        f"➕ Новых: <b>{data.get('created', 0)}</b>",
+        f"🔄 Обновлено: <b>{data.get('updated', 0)}</b>",
+        f"📦 Остаток изменился: <b>{data.get('stock_changed', 0)}</b>",
+    ]
+    if data.get("stock_zeroed"):
+        lines.append(f"0️⃣ Нет в прайсе, остаток обнулён: <b>{data['stock_zeroed']}</b>")
+    if data.get("merged_duplicates"):
+        lines.append(f"🔗 Повторы одного товара объединены: {data['merged_duplicates']}")
+    brands = data.get("brands") or {}
+    if brands:
+        lines += ["", "<b>По брендам:</b>"]
+        for name, count in sorted(brands.items(), key=lambda kv: -kv[1])[:15]:
+            lines.append(f"• {esc(str(name))}: {count}")
+    skipped = data.get("skipped_no_sku", 0)
+    if skipped:
+        lines += ["", f"⚠️ Пропущено без артикула: <b>{skipped}</b>"]
+        for name in (data.get("first_skipped_no_sku") or [])[:5]:
+            lines.append(f"  – {esc(str(name))}")
+    conflicts = data.get("sku_conflicts") or []
+    if conflicts:
+        lines += ["", f"⚠️ Один артикул у разных товаров (загружен первый): <b>{len(conflicts)}</b>"]
+        for text in conflicts[:5]:
+            lines.append(f"  – {esc(str(text))}")
+    return "\n".join(lines)

@@ -128,6 +128,7 @@
 | `app/services/stock_import/importer.py` | Оркестратор импорта остатков |
 | `app/services/stock_import/excel_parser.py` | Парсинг Excel с остатками |
 | `app/services/stock_import/matcher.py` | Сопоставление SKU |
+| `app/services/stock_import/onec_price_list.py` | Импорт прайса 1С («Прейскурант»): товары, цены (крупный опт) и остатки из одного файла |
 | `app/services/stock_import/unmatched_analyzer.py` | Анализ несопоставленных SKU |
 | `app/services/stock_import/test_output.py` | Отладочный вывод результатов |
 
@@ -299,6 +300,7 @@
 | `tests/test_sales_concurrency_pg.py` | Гонка подтверждения продаж на PostgreSQL (нужен TEST_POSTGRES_URL) |
 | `tests/test_bot_access.py` | Доступ к боту и лимит файлов |
 | `tests/test_security_scan_fixes.py` | Регрессии по находкам скана безопасности (Excel, формулы, поиск) |
+| `tests/test_onec_price_list.py` | Импорт прайса 1С |
 | `tests/test_sku_first_import.py` | Тест первичного импорта SKU |
 | `tests/test_sku_utils.py` | Тест утилит SKU |
 | `tests/test_stock_import.py` | Тест импорта остатков |

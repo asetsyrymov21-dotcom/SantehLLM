@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import html
 import io
 import logging
@@ -13,7 +14,8 @@ from app.bot.states import StockImportStates
 from app.bot.api_client import APIClient
 from app.bot.config import TELEGRAM_MAX_DOWNLOAD_MB, is_admin_user
 from app.bot.keyboards import IMPORT_STOCK_BUTTON
-from app.bot.stock_report import format_stock_import_report
+from app.bot.stock_report import format_price_list_report, format_stock_import_report
+from app.services.stock_import.onec_price_list import looks_like_onec_price_list
 from app.bot.handlers.menu_actions import (
     STOCK_IMPORT_INSTRUCTION,
     handle_menu_action,
@@ -97,9 +99,18 @@ async def handle_stock_file(message: types.Message, state: FSMContext):
         raise
     file_bytes = file_io.getvalue()
 
+    # Pick the importer by the file's format: a 1C price list brings products,
+    # prices and stock; anything else goes to the article + quantity import.
+    is_price_list = filename.lower().endswith(".xlsx") and await asyncio.to_thread(
+        looks_like_onec_price_list, file_bytes
+    )
+
     api = APIClient()
     try:
-        result = await api.import_stock(file_bytes, filename)
+        if is_price_list:
+            result = await api.import_price_list(file_bytes, filename)
+        else:
+            result = await api.import_stock(file_bytes, filename)
     except httpx.HTTPStatusError as e:
         detail = str(e)
         try:
@@ -129,7 +140,9 @@ async def handle_stock_file(message: types.Message, state: FSMContext):
     finally:
         await api.close()
 
-    report_text = _format_report(result)
+    report_text = (
+        format_price_list_report(result) if is_price_list else _format_report(result)
+    )
     await message.answer(report_text, parse_mode="HTML")
 
     # Остаёмся в том же состоянии — можно загрузить ещё один файл
