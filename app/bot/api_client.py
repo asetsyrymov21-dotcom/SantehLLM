@@ -75,6 +75,22 @@ class APIClient:
         resp.raise_for_status()
         return resp.json()
 
+    async def import_price_list(self, file_bytes: bytes, filename: str) -> dict:
+        files = {
+            "file": (
+                filename,
+                file_bytes,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        }
+        resp = await self.client.post(
+            "/imports/price-list",
+            files=files,
+            timeout=httpx.Timeout(600.0, connect=15.0),
+        )
+        resp.raise_for_status()
+        return resp.json()
+
     async def import_catalog_excel(
         self,
         file_bytes: bytes,

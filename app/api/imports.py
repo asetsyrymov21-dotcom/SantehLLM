@@ -23,6 +23,10 @@ from app.services.stock_import.excel_parser import (
 from app.services.stock_import.text_parser import parse_stock_text_file
 from app.services.stock_import.matcher import StockMatcher
 from app.services.stock_import.importer import StockImporter
+from app.services.stock_import.onec_price_list import (
+    PriceListFormatError,
+    import_onec_price_list,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -346,3 +350,28 @@ def import_inventory(
         first_duplicate_skus=_first_values(sorted(report.duplicate_skus.keys())),
         errors=result.errors,
     )
+
+
+@router.post("/price-list")
+def import_price_list(
+    file: UploadFile = File(...),
+    session: Session = Depends(deps.get_session),
+) -> dict:
+    """Import a 1C "Прейскурант" export: products, prices and stock in one go."""
+    filename = file.filename or ""
+    if not filename.lower().endswith(".xlsx"):
+        raise HTTPException(status_code=400, detail="Only .xlsx files are supported")
+    content = file.file.read()
+    if len(content) > MAX_EXCEL_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Excel file is too large")
+    try:
+        result = import_onec_price_list(session, content, filename)
+        session.commit()
+    except PriceListFormatError as e:
+        session.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        session.rollback()
+        logger.exception("Price list import failed: filename=%s", filename)
+        raise HTTPException(status_code=500, detail=f"Import failed: {str(e)}")
+    return result.__dict__

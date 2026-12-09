@@ -36,7 +36,9 @@ def format_product_card(product: dict, inventory: dict | None) -> str:
     ]
 
     if price:
-        lines.append(f"💰 Цена: {price} {currency}")
+        price_type = (product.get("attributes_json") or {}).get("price_type")
+        label = f"Цена ({esc(str(price_type).lower())})" if price_type else "Цена"
+        lines.append(f"💰 {label}: {price} {currency}")
 
     # Проверка: inventory существует И stock_doc не None (0 - валидное значение)
     if inventory is not None and inventory.get("stock_doc") is not None:
